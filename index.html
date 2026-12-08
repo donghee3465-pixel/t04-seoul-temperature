@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>서울 기온 모니터링 | 과제 4</title>
+<style>
+:root{font-family:system-ui,"Malgun Gothic",sans-serif;color:#172b36;background:#eef3f1;line-height:1.55;font-size:16px}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:1080px;margin:auto;padding:48px 24px 64px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+.brand{font-size:14px;font-weight:800;color:#235646}
+.zone{font-size:13px;color:#3d5d56}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.055em;line-height:1.18}
+h2{font-size:19px;letter-spacing:-.035em}
+nav{display:flex;gap:5px;background:#dfe9e5;padding:4px;border-radius:10px;width:max-content;margin-bottom:20px}
+button,select{font:inherit;font-size:14px;border:1px solid #abc2b7;color:#163f33;background:#fff;border-radius:8px;padding:9px 14px;font-weight:700}
+button{cursor:pointer}
+button:hover:not(:disabled){background:#e3f2eb}
+button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #397765;outline-offset:3px}
+button:disabled{opacity:.6;cursor:wait}
+button.primary,button[aria-selected=true]{background:#184d3f;color:#fff;border-color:#184d3f}
+button.primary:hover:not(:disabled),button[aria-selected=true]:hover{background:#22634f}
+.grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}
+.card{padding:24px;border:1px solid #d7e2de;background:#fff;border-radius:15px;min-width:0}
+.hero{display:flex;flex-direction:column;justify-content:space-between;gap:20px;background:#193f35;color:#fff;border-color:#193f35}
+.hero .muted,.hero a{color:#c2e1d5}
+.metric{display:flex;align-items:baseline;gap:10px;line-height:1;margin:0}
+#reading{font-size:clamp(58px,11vw,112px);font-weight:750;letter-spacing:-.08em}
+#unit{font-size:28px;color:#c2e1d5}
+.compare{display:flex;flex-direction:column;gap:10px}
+.compare .change{font-size:clamp(29px,6vw,48px);line-height:1.15;letter-spacing:-.04em;font-weight:750;font-variant-numeric:tabular-nums}
+.muted{color:#526965;font-size:14px}
+.status{background:#e6efea;border-radius:20px;padding:5px 11px;font-size:13px;font-weight:750}
+.status[data-state=fresh]{background:#d9f1e3;color:#145d43}
+.status[data-state=stale]{background:#fff0c5;color:#714223}
+code{font-size:13px}
+.statusline,.toolbar,.section-head{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.section-head{justify-content:space-between}
+.toolbar{margin-top:16px}
+.notice{background:#f9eed6;color:#643e19;padding:12px;border-radius:8px;font-size:14px}
+dl{margin:4px 0 0;display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:5px;font-size:14px}
+dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+dt{color:#5a716c}
+.log{margin-top:16px}
+.table{overflow-x:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:10px 9px;border-bottom:1px solid #dbe6e2;white-space:nowrap}
+th{font-size:13px;color:#4a6460;background:#f0f5f2}
+a{color:#195846}
+details{padding-top:12px}
+summary{cursor:pointer;color:#195846;font-weight:650;font-size:14px}
+pre{padding:12px;background:#f0f5f2;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:640px){main{padding:26px 15px}.grid{grid-template-columns:1fr}.card{padding:19px}dt,dd{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="brand">과제 4 · 외부 데이터 모니터링</span><span class="zone">Asia/Seoul · KST</span></header>
+<nav aria-label="데이터 보기">
+<button id="tab-live" aria-selected="true">실제 조회</button>
+<button id="tab-demo" aria-selected="false">장애 재현</button>
+</nav>
+<div class="grid">
+<section class="card hero" aria-labelledby="title">
+<div><h1 id="title">서울 현재 기온</h1><p id="description" class="muted"></p></div>
+<p class="metric" aria-live="polite"><span id="reading">—</span><span id="unit">°C</span></p>
+<div class="muted">데이터 출처 <a id="source" href="#">Open-Meteo</a></div>
+</section>
+<section class="card compare" aria-labelledby="comparison">
+<div class="statusline" aria-live="polite"><span id="status" class="status"></span><code id="detail"></code></div>
+<h2 id="comparison">이전 기록 대비</h2><p class="change" id="delta"></p><p class="muted" id="basis"></p>
+<dl><dt>출처 시각</dt><dd id="observed"></dd><dt>조회 시각</dt><dd id="fetched"></dd></dl>
+<div id="notice" class="notice" role="status" hidden></div>
+<div id="live-actions"><button class="primary" id="update">지금 조회</button></div>
+</section>
+</div>
+<section class="card log" id="demo-actions" hidden>
+<h2>과제 fixture 실행</h2>
+<div class="toolbar">
+<button id="normal">정상 2일 재생</button>
+<label for="failure-select">실패 유형</label>
+<select id="failure-select">
+<option value="TIMEOUT">응답 지연</option><option value="AUTH-401">접근 거부 401</option>
+<option value="RATE-429">호출 제한 429</option><option value="OFFLINE">오프라인</option>
+<option value="SCHEMA-BREAK">형식 변경</option>
+</select>
+<button class="primary" id="failure">실패 재생</button>
+<button class="primary" id="recover" hidden>다시 시도 · 복구 재생</button>
+<button id="reset">초기화</button>
+<code id="trace"></code>
+</div>
+</section>
+<section class="card log" aria-labelledby="history">
+<div class="section-head"><h2 id="history">일별 저장 기록</h2><span class="muted" id="count"></span></div>
+<div class="table"><table><thead><tr><th scope="col">조회 날짜 · KST</th><th scope="col">저장값</th><th scope="col">출처 시각</th><th scope="col">조회 시각</th><th scope="col">출처</th></tr></thead><tbody id="records"></tbody></table></div>
+<p id="empty" class="muted">아직 저장된 기록이 없습니다.</p>
+<details><summary>최근 일별 저장 행의 원본 응답</summary><pre id="raw"></pre></details>
+<details id="current-raw-details" hidden><summary>지금 조회한 원본 응답</summary><pre id="live-current-raw"></pre></details>
+<details><summary>과정 기록에 입력할 실제 자료</summary><pre id="evidence"></pre></details>
+</section>
+</main>
+<script type="application/json" id="app-data">{"fixtures":[{"fixture_id":"T04-AUTH-401","contract_version":"1.1.0","description_ko":"외부 출처가 인증을 거절한 응답: auth를 기록한다.","virtual_now":"2026-08-24T10:01:00.000Z","transport":{"mode":"http","status":401,"delay_ms":20,"deadline_ms":1500,"headers":{"content-type":"application/json"}},"payload":{"message":"unauthorized synthetic fixture"},"expected":{"freshness":"stale","error_code":"auth","row_count":1,"stored_value":105,"delta":null,"preserve_last_good":true}},{"fixture_id":"T04-NORMAL-D1-A","contract_version":"1.1.0","description_ko":"가상 1일차 첫 정상 조회: 새 일별 행을 만든다.","virtual_now":"2026-08-24T00:00:00.000Z","transport":{"mode":"http","status":200,"delay_ms":20,"deadline_ms":1500,"headers":{"content-type":"application/json"}},"payload":{"signal_id":"aleph-demo-index","normalized_value":100,"unit":"pt","source_name":"ALEPH 결정론 replay","source_url":"https://fixtures.aleph.invalid/t04/demo-index","source_time":"2026-08-23T23:59:00.000Z","fetched_at":"2026-08-24T00:00:00.000Z","record_timezone":"Asia/Seoul","record_date":"2026-08-24"},"expected":{"freshness":"fresh","error_code":"none","row_count":1,"stored_value":100,"delta":null,"preserve_last_good":true,"record_date":"2026-08-24"}},{"fixture_id":"T04-NORMAL-D1-B","contract_version":"1.1.0","description_ko":"가상 1일차 두 번째 정상 조회: 새 행 없이 같은 행을 갱신한다.","virtual_now":"2026-08-24T09:00:00.000Z","transport":{"mode":"http","status":200,"delay_ms":20,"deadline_ms":1500,"headers":{"content-type":"application/json"}},"payload":{"signal_id":"aleph-demo-index","normalized_value":105,"unit":"pt","source_name":"ALEPH 결정론 replay","source_url":"https://fixtures.aleph.invalid/t04/demo-index","source_time":null,"fetched_at":"2026-08-24T09:00:00.000Z","record_timezone":"Asia/Seoul","record_date":"2026-08-24"},"expected":{"freshness":"fresh","error_code":"none","row_count":1,"stored_value":105,"delta":null,"preserve_last_good":true,"same_record_id_as":"T04-NORMAL-D1-A","record_date":"2026-08-24"}},{"fixture_id":"T04-NORMAL-D2","contract_version":"1.1.0","description_ko":"가상 2일차 정상 조회: 새 행과 전일 대비 +15를 만든다.","virtual_now":"2026-08-25T00:00:00.000Z","transport":{"mode":"http","status":200,"delay_ms":20,"deadline_ms":1500,"headers":{"content-type":"application/json"}},"payload":{"signal_id":"aleph-demo-index","normalized_value":120,"unit":"pt","source_name":"ALEPH 결정론 replay","source_url":"https://fixtures.aleph.invalid/t04/demo-index","source_time":"2026-08-24T23:59:00.000Z","fetched_at":"2026-08-25T00:00:00.000Z","record_timezone":"Asia/Seoul","record_date":"2026-08-25"},"expected":{"freshness":"fresh","error_code":"none","row_count":2,"stored_value":120,"delta":15,"preserve_last_good":true,"record_date":"2026-08-25"}},{"fixture_id":"T04-OFFLINE","contract_version":"1.1.0","description_ko":"네트워크 연결 중단: 마지막 정상값을 보존하고 offline을 기록한다.","virtual_now":"2026-08-24T10:03:00.000Z","transport":{"mode":"offline","status":null,"delay_ms":0,"deadline_ms":1500,"headers":{}},"payload":null,"expected":{"freshness":"stale","error_code":"offline","row_count":1,"stored_value":105,"delta":null,"preserve_last_good":true}},{"fixture_id":"T04-RATE-429","contract_version":"1.1.0","description_ko":"외부 출처의 호출 제한 응답: rate_limit과 Retry-After 관측값을 기록한다.","virtual_now":"2026-08-24T10:02:00.000Z","transport":{"mode":"http","status":429,"delay_ms":20,"deadline_ms":1500,"headers":{"content-type":"application/json","retry-after":"60"}},"payload":{"message":"rate limited synthetic fixture"},"expected":{"freshness":"stale","error_code":"rate_limit","row_count":1,"stored_value":105,"delta":null,"preserve_last_good":true}},{"fixture_id":"T04-RECOVER-D2","contract_version":"1.1.0","description_ko":"오류 뒤 가상 2일차 재시도 성공: fresh/none으로 회복하고 전일 대비 +15를 만든다.","virtual_now":"2026-08-25T00:00:00.000Z","transport":{"mode":"http","status":200,"delay_ms":20,"deadline_ms":1500,"headers":{"content-type":"application/json"}},"payload":{"signal_id":"aleph-demo-index","normalized_value":120,"unit":"pt","source_name":"ALEPH 결정론 replay","source_url":"https://fixtures.aleph.invalid/t04/demo-index","source_time":"2026-08-24T23:59:00.000Z","fetched_at":"2026-08-25T00:00:00.000Z","record_timezone":"Asia/Seoul","record_date":"2026-08-25"},"expected":{"freshness":"fresh","error_code":"none","row_count":2,"stored_value":120,"delta":15,"preserve_last_good":true,"record_date":"2026-08-25"}},{"fixture_id":"T04-SCHEMA-BREAK","contract_version":"1.1.0","description_ko":"HTTP 성공이지만 필수값 타입이 바뀐 응답: schema_error를 기록한다.","virtual_now":"2026-08-24T10:04:00.000Z","transport":{"mode":"http","status":200,"delay_ms":20,"deadline_ms":1500,"headers":{"content-type":"application/json"}},"payload":{"signal_id":"aleph-demo-index","normalized_value":"105","unit":"pt","source_name":"ALEPH 결정론 replay","source_url":"https://fixtures.aleph.invalid/t04/demo-index","source_time":null,"fetched_at":"2026-08-24T10:04:00.000Z","record_timezone":"Asia/Seoul","record_date":"2026-08-24"},"expected":{"freshness":"stale","error_code":"schema_error","row_count":1,"stored_value":105,"delta":null,"preserve_last_good":true}},{"fixture_id":"T04-TIMEOUT","contract_version":"1.1.0","description_ko":"제한시간보다 늦은 응답: 마지막 정상값을 보존하고 timeout을 기록한다.","virtual_now":"2026-08-24T10:00:00.000Z","transport":{"mode":"timeout","status":null,"delay_ms":5000,"deadline_ms":1500,"headers":{}},"payload":null,"expected":{"freshness":"stale","error_code":"timeout","row_count":1,"stored_value":105,"delta":null,"preserve_last_good":true}}],"captured":[{"raw":{"latitude":37.55,"longitude":127,"generationtime_ms":0.02372264862060547,"utc_offset_seconds":0,"timezone":"GMT","timezone_abbreviation":"GMT","elevation":34,"current_units":{"time":"iso8601","interval":"seconds","temperature_2m":"°C"},"current":{"time":"2026-12-08T03:45","interval":900,"temperature_2m":7.4}},"reading":{"signal_id":"seoul-temperature","normalized_value":7.4,"unit":"°C","source_name":"Open-Meteo","source_url":"https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.9780&current=temperature_2m&timezone=UTC","source_time":"2026-12-08T03:45:00Z","fetched_at":"2026-12-08T03:46:33.474Z","record_timezone":"Asia/Seoul","record_date":"2026-12-08"}}]}</script>
+<script>(function () { const module = { exports: {} };
+'use strict';
+
+/* global module */
+
+// ALEPH T04 replay adapter 예제입니다.
+// 이 파일은 결정론 fixture와 reset 계약을 보여 주는 최소 참조 구현입니다.
+// 실제 앱에서는 같은 상태 전이를 자신의 DB 트랜잭션으로 옮기세요.
+
+const NORMALIZED_KEYS = Object.freeze([
+  'signal_id',
+  'normalized_value',
+  'unit',
+  'source_name',
+  'source_url',
+  'source_time',
+  'fetched_at',
+  'record_timezone',
+  'record_date'
+]);
+
+const ERROR_CODES = Object.freeze([
+  'timeout',
+  'auth',
+  'rate_limit',
+  'offline',
+  'schema_error'
+]);
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function kstDate(isoString) {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    throw new TypeError('fetched_at must be a valid ISO-8601 date-time');
+  }
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(date);
+  const byType = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${byType.year}-${byType.month}-${byType.day}`;
+}
+
+function validateNormalizedReading(reading) {
+  if (!reading || typeof reading !== 'object' || Array.isArray(reading)) {
+    throw new TypeError('normalized reading must be an object');
+  }
+
+  const actualKeys = Object.keys(reading).sort();
+  const expectedKeys = [...NORMALIZED_KEYS].sort();
+  if (actualKeys.length !== expectedKeys.length || actualKeys.some((key, index) => key !== expectedKeys[index])) {
+    throw new TypeError(`normalized reading keys must be exactly: ${NORMALIZED_KEYS.join(', ')}`);
+  }
+
+  if (!/^[a-z0-9][a-z0-9._-]*$/.test(reading.signal_id) || reading.signal_id.length > 100) {
+    throw new TypeError('signal_id is invalid');
+  }
+  if (typeof reading.normalized_value !== 'number' || !Number.isFinite(reading.normalized_value)) {
+    throw new TypeError('normalized_value must be a finite number');
+  }
+  for (const field of ['unit', 'source_name']) {
+    if (typeof reading[field] !== 'string' || reading[field].trim() === '') {
+      throw new TypeError(`${field} must be a non-empty string`);
+    }
+  }
+
+  let sourceUrl;
+  try {
+    sourceUrl = new URL(reading.source_url);
+  } catch {
+    throw new TypeError('source_url must be an absolute URL');
+  }
+  if (sourceUrl.protocol !== 'https:') {
+    throw new TypeError('source_url must use HTTPS');
+  }
+
+  if (reading.source_time !== null && Number.isNaN(new Date(reading.source_time).getTime())) {
+    throw new TypeError('source_time must be a valid date-time or null');
+  }
+  if (Number.isNaN(new Date(reading.fetched_at).getTime())) {
+    throw new TypeError('fetched_at must be a valid date-time');
+  }
+  if (reading.record_timezone !== 'Asia/Seoul') {
+    throw new TypeError('record_timezone must be Asia/Seoul');
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(reading.record_date) || reading.record_date !== kstDate(reading.fetched_at)) {
+    throw new TypeError('record_date must be the Asia/Seoul date derived from fetched_at');
+  }
+
+  return true;
+}
+
+function validateStatus(status) {
+  if (!status || typeof status !== 'object' || Array.isArray(status)) return false;
+  if (status.freshness === 'fresh') return status.error_code === 'none';
+  if (status.freshness === 'stale') return ERROR_CODES.includes(status.error_code);
+  return false;
+}
+
+function resetEvaluationState() {
+  return {
+    schema_version: 'aleph-t04-evaluation-state-v1',
+    daily_readings: [],
+    current_reading: null,
+    status: null,
+    last_delta: null,
+    last_comparison: {
+      state: 'insufficient',
+      direction: null,
+      magnitude: null,
+      unit: null
+    },
+    last_run: null,
+    sequence: 0
+  };
+}
+
+function recordIdFor(reading) {
+  return `demo-${reading.signal_id}-${reading.record_date}`;
+}
+
+function comparisonFor(rows, current) {
+  const previous = rows
+    .filter((row) => row.signal_id === current.signal_id && row.record_date < current.record_date)
+    .sort((left, right) => right.record_date.localeCompare(left.record_date))[0];
+  if (!previous) {
+    return { state: 'insufficient', direction: null, magnitude: null, unit: null };
+  }
+  if (previous.unit !== current.unit) {
+    return { state: 'unit_mismatch', direction: null, magnitude: null, unit: null };
+  }
+  const signed = current.normalized_value - previous.normalized_value;
+  return {
+    state: 'comparable',
+    direction: signed > 0 ? 'increase' : signed < 0 ? 'decrease' : 'unchanged',
+    magnitude: Math.abs(signed),
+    unit: current.unit
+  };
+}
+
+function applySuccessfulReading(inputState, reading, runMeta = {}) {
+  validateNormalizedReading(reading);
+  const state = clone(inputState);
+  const existingIndex = state.daily_readings.findIndex(
+    (row) => row.signal_id === reading.signal_id && row.record_date === reading.record_date
+  );
+  const existing = existingIndex >= 0 ? state.daily_readings[existingIndex] : null;
+  const row = {
+    record_id: existing ? existing.record_id : recordIdFor(reading),
+    signal_id: reading.signal_id,
+    record_date: reading.record_date,
+    normalized_value: reading.normalized_value,
+    unit: reading.unit,
+    first_fetched_at: existing ? existing.first_fetched_at : reading.fetched_at,
+    last_fetched_at: reading.fetched_at,
+    reading: clone(reading)
+  };
+
+  if (existingIndex >= 0) state.daily_readings[existingIndex] = row;
+  else state.daily_readings.push(row);
+  state.daily_readings.sort((left, right) => left.record_date.localeCompare(right.record_date));
+
+  state.current_reading = clone(reading);
+  state.status = { freshness: 'fresh', error_code: 'none' };
+  state.last_comparison = comparisonFor(state.daily_readings, row);
+  state.last_delta = state.last_comparison.magnitude;
+  state.sequence += 1;
+  state.last_run = {
+    fixture_id: runMeta.fixture_id || null,
+    virtual_now: runMeta.virtual_now || reading.fetched_at,
+    outcome: 'success',
+    error_code: 'none',
+    retry_after_seconds: null
+  };
+  return state;
+}
+
+function applyError(inputState, errorCode, runMeta = {}) {
+  if (!ERROR_CODES.includes(errorCode)) {
+    throw new TypeError(`unsupported error code: ${errorCode}`);
+  }
+  const state = clone(inputState);
+  state.status = { freshness: 'stale', error_code: errorCode };
+  state.sequence += 1;
+  state.last_run = {
+    fixture_id: runMeta.fixture_id || null,
+    virtual_now: runMeta.virtual_now || null,
+    outcome: 'error',
+    error_code: errorCode,
+    retry_after_seconds: runMeta.retry_after_seconds ?? null
+  };
+  return state;
+}
+
+function runFixture(inputState, fixture) {
+  const meta = {
+    fixture_id: fixture.fixture_id,
+    virtual_now: fixture.virtual_now,
+    retry_after_seconds: fixture.transport.headers['retry-after']
+      ? Number(fixture.transport.headers['retry-after'])
+      : null
+  };
+
+  if (fixture.transport.mode === 'timeout') return applyError(inputState, 'timeout', meta);
+  if (fixture.transport.mode === 'offline') return applyError(inputState, 'offline', meta);
+  if (fixture.transport.status === 401 || fixture.transport.status === 403) {
+    return applyError(inputState, 'auth', meta);
+  }
+  if (fixture.transport.status === 429) return applyError(inputState, 'rate_limit', meta);
+  if (fixture.transport.status >= 200 && fixture.transport.status < 300) {
+    try {
+      return applySuccessfulReading(inputState, fixture.payload, meta);
+    } catch {
+      return applyError(inputState, 'schema_error', meta);
+    }
+  }
+  return applyError(inputState, 'schema_error', meta);
+}
+
+module.exports = {
+  ERROR_CODES,
+  NORMALIZED_KEYS,
+  applyError,
+  applySuccessfulReading,
+  kstDate,
+  resetEvaluationState,
+  runFixture,
+  validateNormalizedReading,
+  validateStatus
+};
+
+window.t04Adapter = module.exports; })();
+'use strict';
+const SOURCE_URL = 'https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.9780&current=temperature_2m&timezone=UTC';
+
+class ReadingError extends Error {
+  constructor(code, retryAfter = null) {
+    super(code);
+    this.code = code;
+    this.retryAfter = retryAfter;
+  }
+}
+
+function normalizeWeather(raw, fetchedAt, adapter) {
+  const value = raw?.current?.temperature_2m;
+  const time = raw?.current?.time;
+  const unit = raw?.current_units?.temperature_2m;
+  if (!Number.isFinite(value) || unit !== '°C' || raw.utc_offset_seconds !== 0 ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(time ?? '') ||
+      !Number.isFinite(Date.parse(time + ':00Z'))) {
+    throw new ReadingError('schema_error');
+  }
+  const reading = {
+    signal_id: 'seoul-temperature',
+    normalized_value: value,
+    unit,
+    source_name: 'Open-Meteo',
+    source_url: SOURCE_URL,
+    source_time: time + ':00Z',
+    fetched_at: fetchedAt,
+    record_timezone: 'Asia/Seoul',
+    record_date: adapter.kstDate(fetchedAt)
+  };
+  adapter.validateNormalizedReading(reading);
+  return reading;
+}
+
+async function fetchWeather(adapter) {
+  const signal = AbortSignal.timeout(8000);
+  let res;
+  let raw;
+  try {
+    res = await fetch(SOURCE_URL, { signal, cache: 'no-store' });
+    if (res.ok) raw = await res.json();
+  } catch (error) {
+    if (signal.aborted) throw new ReadingError('timeout');
+    throw new ReadingError(error instanceof SyntaxError ? 'schema_error' : 'offline');
+  }
+  if (res.status === 401 || res.status === 403) throw new ReadingError('auth');
+  if (res.status === 429) {
+    const header = res.headers.get('retry-after');
+    const seconds = /^\d+$/.test(header ?? '') ? Number(header) :
+      Math.ceil((Date.parse(header) - Date.now()) / 1000);
+    throw new ReadingError('rate_limit', Number.isFinite(seconds) ? Math.max(seconds, 0) : null);
+  }
+  if (!res.ok) throw new ReadingError('offline');
+  return { raw, reading: normalizeWeather(raw, new Date().toISOString(), adapter) };
+}
+
+
+'use strict';
+const adapter = window.t04Adapter;
+const { fixtures, captured } = JSON.parse(document.querySelector('#app-data').textContent);
+const fixtureById = Object.fromEntries(fixtures.map(item => [item.fixture_id, item]));
+const prefix = 'T04-';
+const storageKey = 't04-seoul-temperature-v1';
+const $ = id => document.getElementById(id);
+const formatTime = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'medium'
+});
+const errorText = {
+  timeout: ['응답 시간 초과', '잠시 기다렸다가 다시 시도하세요.'],
+  auth: ['외부 원천 접근 거부', '공급자의 접근 정책을 확인한 뒤 다시 시도하세요.'],
+  rate_limit: ['외부 원천 호출 제한', '대기 시간이 지난 뒤 다시 시도하세요.'],
+  offline: ['외부 원천 연결 실패', '인터넷 연결이나 공급자 상태를 확인하세요.'],
+  schema_error: ['외부 응답 형식 변경', '공급자 응답 형식과 변환 규칙을 확인하세요.']
+};
+
+function getLocalRecords() {
+  try {
+    return JSON.parse(localStorage.getItem(storageKey) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
+function combineRecords(packaged, local) {
+  const records = { ...local };
+  for (const item of packaged) records[item.reading.record_date] = item;
+  return records;
+}
+
+let liveRecords = combineRecords(captured, getLocalRecords());
+let live = Object.values(liveRecords).sort((a,b) => a.reading.fetched_at.localeCompare(b.reading.fetched_at))
+  .reduce((state, item) => adapter.applySuccessfulReading(state, item.reading), adapter.resetEvaluationState());
+let demo = adapter.resetEvaluationState();
+let mode = 'live';
+let busy = false;
+let storageWarning = false;
+let lastRequestError = null;
+let attemptUntil = 0;
+
+function time(value) {
+  return value ? formatTime.format(new Date(value)) + ' KST' : '—';
+}
+
+function cell(row, value) {
+  const item = row.insertCell();
+  item.textContent = value;
+  return item;
+}
+
+function render() {
+  const synthetic = mode === 'demo';
+  const state = synthetic ? demo : live;
+  const reading = state.current_reading;
+  const { freshness, error_code: code } = state.status ?? {};
+  $('tab-live').setAttribute('aria-selected', String(!synthetic));
+  $('tab-demo').setAttribute('aria-selected', String(synthetic));
+  $('demo-actions').hidden = !synthetic;
+  $('live-actions').hidden = synthetic;
+  $('update').disabled = busy || attemptUntil > Date.now();
+  $('update').textContent = busy ? '조회 중…' : lastRequestError ? '다시 시도' : '지금 조회';
+  $('title').textContent = synthetic ? '합성 데이터 재현' : '서울 현재 기온';
+  $('description').textContent = synthetic ? '과제 4에 제공된 fixture와 합성 시계' : 'Open-Meteo가 제공하는 모델 기반 현재 기온';
+  $('reading').textContent = reading?.normalized_value ?? '—';
+  $('unit').textContent = reading?.unit ?? (synthetic ? 'pt' : '°C');
+  $('source').textContent = reading?.source_name ?? (synthetic ? 'ALEPH fixture' : 'Open-Meteo');
+  $('source').href = synthetic ? '#demo-actions' : SOURCE_URL;
+  $('observed').textContent = time(reading?.source_time);
+  $('fetched').textContent = time(reading?.fetched_at);
+  $('status').dataset.state = freshness ?? 'idle';
+  $('status').textContent = freshness === 'stale' ? (reading ? '오래된 값 · stale' : '조회 실패') :
+    freshness === 'fresh' ? '정상 · fresh' : '조회 대기';
+  $('detail').textContent = code && code !== 'none' ? code : freshness === 'fresh' ? 'none' : '';
+  $('notice').hidden = !errorText[code] && (synthetic || !storageWarning);
+  const retrySeconds = state.last_run?.retry_after_seconds;
+  $('notice').textContent = errorText[code] ? errorText[code].join(' · ') +
+    (code === 'rate_limit' && retrySeconds !== null ? ' 권장 대기 ' + retrySeconds + '초.' : '') :
+    '이 브라우저에서 기록을 영구 저장할 수 없습니다. 화면을 닫기 전에 저장값을 확인하세요.';
+  $('recover').hidden = freshness !== 'stale';
+  $('trace').textContent = synthetic && state.last_run?.fixture_id ? state.last_run.fixture_id : '';
+  $('count').textContent = state.daily_readings.length + '건';
+  const comparison = state.last_comparison;
+  const preceding = state.daily_readings.filter(row => row.record_date < reading?.record_date).at(-1);
+  const comparable = comparison.state === 'comparable' && preceding;
+  const current = state.daily_readings.find(row => row.record_date === reading?.record_date)?.normalized_value;
+  const difference = comparable ? Number((current - preceding.normalized_value).toFixed(6)) : null;
+  $('delta').textContent = difference === null ? '—' : (difference > 0 ? '+' : '') + difference + ' ' + comparison.unit;
+  $('basis').textContent = difference === null ? '서로 다른 KST 날짜의 기록 2건이 필요합니다.' :
+    reading.record_date + ' − ' + preceding.record_date + ' · ' + current + ' − ' + preceding.normalized_value;
+  const rows = $('records');
+  rows.replaceChildren();
+  for (const item of [...state.daily_readings].reverse()) {
+    const row = rows.insertRow();
+    cell(row, item.record_date);
+    cell(row, item.normalized_value + ' ' + item.unit);
+    cell(row, time(item.reading.source_time));
+    cell(row, time(item.reading.fetched_at));
+    const origin = cell(row, '');
+    if (synthetic) origin.textContent = item.reading.source_name;
+    else {
+      const link = document.createElement('a');
+      link.href = item.reading.source_url;
+      link.textContent = item.reading.source_name;
+      origin.append(link);
+    }
+  }
+  $('empty').hidden = !!state.daily_readings.length;
+  const raw = synthetic ? fixtureById[state.last_run?.fixture_id]?.payload :
+    liveRecords[reading?.record_date]?.raw;
+  $('raw').textContent = raw ? JSON.stringify(raw, null, 2) : '표시할 원본 응답이 없습니다.';
+  const recorded = liveRecords[reading?.record_date]?.reading;
+  const evidence = recorded && !synthetic ? {
+    source_url: recorded.source_url, source_observed_at: recorded.source_time,
+    normalized_value: recorded.normalized_value, unit: recorded.unit
+  } : null;
+  $('evidence').textContent = evidence ? JSON.stringify(evidence, null, 2) : '실제 조회에서 확인할 수 있습니다.';
+}
+
+async function updateLive() {
+  if (busy || attemptUntil > Date.now()) return;
+  busy = true;
+  render();
+  try {
+    const item = await fetchWeather(adapter);
+    const records = { ...getLocalRecords(), ...liveRecords };
+    const key = item.reading.record_date;
+    const sealed = captured.find(entry => entry.reading.record_date === key);
+    const daily = sealed ?? item;
+    records[key] = daily;
+    liveRecords = records;
+    live = adapter.applySuccessfulReading(live, daily);
+    if (sealed) live.current_reading = item.reading;
+
+    $('live-current-raw').textContent = JSON.stringify(item.raw, null, 2);
+    $('current-raw-details').hidden = false;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(records));
+    } catch {
+      storageWarning = true;
+    }
+    lastRequestError = null;
+  } catch (error) {
+    lastRequestError = error.code ?? 'schema_error';
+    live = adapter.applyError(live, lastRequestError, { retry_after_seconds: error.retryAfter });
+    if (error.retryAfter > 0) {
+      attemptUntil = Date.now() + error.retryAfter * 1000;
+      setTimeout(render, Math.min(error.retryAfter * 1000 + 50, 2147483647));
+    }
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+function replay(...list) {
+  for (const name of list) demo = adapter.runFixture(demo, fixtureById[prefix + name]);
+  render();
+}
+function demoBaseline() {
+  demo = adapter.resetEvaluationState();
+  replay('NORMAL-D1-A', 'NORMAL-D1-B');
+}
+$('tab-live').onclick = () => { mode = 'live'; render(); };
+$('tab-demo').onclick = () => { mode = 'demo'; render(); };
+$('update').onclick = updateLive;
+$('normal').onclick = () => { demoBaseline(); replay('NORMAL-D2'); };
+$('failure').onclick = () => { demoBaseline(); replay($('failure-select').value); };
+$('recover').onclick = () => replay('RECOVER-D2');
+$('reset').onclick = () => { demo = adapter.resetEvaluationState(); render(); };
+$('tab-demo').addEventListener('click', () => { $('current-raw-details').hidden = true; });
+$('tab-live').addEventListener('click', () => {
+  $('current-raw-details').hidden = !$('live-current-raw').textContent;
+});
+render();
+
+
+</script>
+</body></html>
+

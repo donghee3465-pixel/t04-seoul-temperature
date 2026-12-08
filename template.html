@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>서울 기온 모니터링 | 과제 4</title>
+<style>
+:root{font-family:system-ui,"Malgun Gothic",sans-serif;color:#172b36;background:#eef3f1;line-height:1.55;font-size:16px}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:1080px;margin:auto;padding:48px 24px 64px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+.brand{font-size:14px;font-weight:800;color:#235646}
+.zone{font-size:13px;color:#3d5d56}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.055em;line-height:1.18}
+h2{font-size:19px;letter-spacing:-.035em}
+nav{display:flex;gap:5px;background:#dfe9e5;padding:4px;border-radius:10px;width:max-content;margin-bottom:20px}
+button,select{font:inherit;font-size:14px;border:1px solid #abc2b7;color:#163f33;background:#fff;border-radius:8px;padding:9px 14px;font-weight:700}
+button{cursor:pointer}
+button:hover:not(:disabled){background:#e3f2eb}
+button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #397765;outline-offset:3px}
+button:disabled{opacity:.6;cursor:wait}
+button.primary,button[aria-selected=true]{background:#184d3f;color:#fff;border-color:#184d3f}
+button.primary:hover:not(:disabled),button[aria-selected=true]:hover{background:#22634f}
+.grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}
+.card{padding:24px;border:1px solid #d7e2de;background:#fff;border-radius:15px;min-width:0}
+.hero{display:flex;flex-direction:column;justify-content:space-between;gap:20px;background:#193f35;color:#fff;border-color:#193f35}
+.hero .muted,.hero a{color:#c2e1d5}
+.metric{display:flex;align-items:baseline;gap:10px;line-height:1;margin:0}
+#reading{font-size:clamp(58px,11vw,112px);font-weight:750;letter-spacing:-.08em}
+#unit{font-size:28px;color:#c2e1d5}
+.compare{display:flex;flex-direction:column;gap:10px}
+.compare .change{font-size:clamp(29px,6vw,48px);line-height:1.15;letter-spacing:-.04em;font-weight:750;font-variant-numeric:tabular-nums}
+.muted{color:#526965;font-size:14px}
+.status{background:#e6efea;border-radius:20px;padding:5px 11px;font-size:13px;font-weight:750}
+.status[data-state=fresh]{background:#d9f1e3;color:#145d43}
+.status[data-state=stale]{background:#fff0c5;color:#714223}
+code{font-size:13px}
+.statusline,.toolbar,.section-head{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.section-head{justify-content:space-between}
+.toolbar{margin-top:16px}
+.notice{background:#f9eed6;color:#643e19;padding:12px;border-radius:8px;font-size:14px}
+dl{margin:4px 0 0;display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:5px;font-size:14px}
+dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+dt{color:#5a716c}
+.log{margin-top:16px}
+.table{overflow-x:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:10px 9px;border-bottom:1px solid #dbe6e2;white-space:nowrap}
+th{font-size:13px;color:#4a6460;background:#f0f5f2}
+a{color:#195846}
+details{padding-top:12px}
+summary{cursor:pointer;color:#195846;font-weight:650;font-size:14px}
+pre{padding:12px;background:#f0f5f2;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:640px){main{padding:26px 15px}.grid{grid-template-columns:1fr}.card{padding:19px}dt,dd{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="brand">과제 4 · 외부 데이터 모니터링</span><span class="zone">Asia/Seoul · KST</span></header>
+<nav aria-label="데이터 보기">
+<button id="tab-live" aria-selected="true">실제 조회</button>
+<button id="tab-demo" aria-selected="false">장애 재현</button>
+</nav>
+<div class="grid">
+<section class="card hero" aria-labelledby="title">
+<div><h1 id="title">서울 현재 기온</h1><p id="description" class="muted"></p></div>
+<p class="metric" aria-live="polite"><span id="reading">—</span><span id="unit">°C</span></p>
+<div class="muted">데이터 출처 <a id="source" href="#">Open-Meteo</a></div>
+</section>
+<section class="card compare" aria-labelledby="comparison">
+<div class="statusline" aria-live="polite"><span id="status" class="status"></span><code id="detail"></code></div>
+<h2 id="comparison">이전 기록 대비</h2><p class="change" id="delta"></p><p class="muted" id="basis"></p>
+<dl><dt>출처 시각</dt><dd id="observed"></dd><dt>조회 시각</dt><dd id="fetched"></dd></dl>
+<div id="notice" class="notice" role="status" hidden></div>
+<div id="live-actions"><button class="primary" id="update">지금 조회</button></div>
+</section>
+</div>
+<section class="card log" id="demo-actions" hidden>
+<h2>과제 fixture 실행</h2>
+<div class="toolbar">
+<button id="normal">정상 2일 재생</button>
+<label for="failure-select">실패 유형</label>
+<select id="failure-select">
+<option value="TIMEOUT">응답 지연</option><option value="AUTH-401">접근 거부 401</option>
+<option value="RATE-429">호출 제한 429</option><option value="OFFLINE">오프라인</option>
+<option value="SCHEMA-BREAK">형식 변경</option>
+</select>
+<button class="primary" id="failure">실패 재생</button>
+<button class="primary" id="recover" hidden>다시 시도 · 복구 재생</button>
+<button id="reset">초기화</button>
+<code id="trace"></code>
+</div>
+</section>
+<section class="card log" aria-labelledby="history">
+<div class="section-head"><h2 id="history">일별 저장 기록</h2><span class="muted" id="count"></span></div>
+<div class="table"><table><thead><tr><th scope="col">조회 날짜 · KST</th><th scope="col">저장값</th><th scope="col">출처 시각</th><th scope="col">조회 시각</th><th scope="col">출처</th></tr></thead><tbody id="records"></tbody></table></div>
+<p id="empty" class="muted">아직 저장된 기록이 없습니다.</p>
+<details><summary>최근 일별 저장 행의 원본 응답</summary><pre id="raw"></pre></details>
+<details id="current-raw-details" hidden><summary>지금 조회한 원본 응답</summary><pre id="live-current-raw"></pre></details>
+<details><summary>과정 기록에 입력할 실제 자료</summary><pre id="evidence"></pre></details>
+</section>
+</main>
+<script type="application/json" id="app-data">__APP_DATA__</script>
+<script>__APP_SCRIPT__</script>
+</body></html>
+
