@@ -1,0 +1,24 @@
+과제 5 · AI 세션 간 작업 인수인계
+
+과정 기록 04 · B 모델 종료
+실제 작업 종료 시각 2026-12-10 14:44:36 KST
+종료 값 CSV 10/10 통과, 인계문 7/7 확인, 실제 요청 1회
+B 완료 커밋 fda6ed0c6bcd46f7d9e14255767422efddc7ed71
+기존 과제 4 파일 해시 17/17, fixture 검사 9/9도 통과했습니다.
+
+완료 커밋 URL
+https://github.com/donghee3465-pixel/t04-seoul-temperature/commit/fda6ed0c6bcd46f7d9e14255767422efddc7ed71
+
+B가 완료한 작업
+서울 기온 대시보드의 ‘일별 저장 기록’에 다운로드 버튼을 추가하고 현재 탭의 기록을 CSV 함수에 연결했습니다. 기록이 0건이면 버튼이 비활성화됩니다. 실제 조회는 seoul-temperature-live.csv, 장애 재현은 seoul-temperature-demo.csv로 저장합니다.
+
+재현 방법
+Node.js 22 이상에서 저장소 루트 기준으로 다음 순서로 실행합니다.
+node build.cjs
+node t05/check.cjs
+화면에서는 ‘장애 재현 → 정상 2일 재생 → CSV 다운로드’를 선택합니다. 다운로드한 CSV에 120 pt와 105 pt 기록 두 행이 최신 날짜순으로 표시되면 통과입니다.
+
+검사 증거
+https://github.com/donghee3465-pixel/t04-seoul-temperature/blob/fda6ed0c6bcd46f7d9e14255767422efddc7ed71/t05/evidence-b.json
+
+시각은 실행 증거의 실제 작업 시각입니다. 과제 화면의 과정 기록 등록 시각은 별도로 확인해야 합니다.
