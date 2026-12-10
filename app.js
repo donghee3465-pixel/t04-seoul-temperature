@@ -81,6 +81,7 @@ function render() {
   $('recover').hidden = freshness !== 'stale';
   $('trace').textContent = synthetic && state.last_run?.fixture_id ? state.last_run.fixture_id : '';
   $('count').textContent = state.daily_readings.length + '건';
+  $('download-csv').disabled = state.daily_readings.length === 0;
   const comparison = state.last_comparison;
   const preceding = state.daily_readings.filter(row => row.record_date < reading?.record_date).at(-1);
   const comparable = comparison.state === 'comparable' && preceding;
@@ -164,6 +165,10 @@ function demoBaseline() {
 }
 $('tab-live').onclick = () => { mode = 'live'; render(); };
 $('tab-demo').onclick = () => { mode = 'demo'; render(); };
+$('download-csv').onclick = () => {
+  const state = mode === 'demo' ? demo : live;
+  downloadDailyCsv(mode, state.daily_readings);
+};
 $('update').onclick = updateLive;
 $('normal').onclick = () => { demoBaseline(); replay('NORMAL-D2'); };
 $('failure').onclick = () => { demoBaseline(); replay($('failure-select').value); };

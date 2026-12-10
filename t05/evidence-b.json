@@ -1,0 +1,54 @@
+{
+  "display_id": "AI B",
+  "started_at": "2026-12-10T05:43:25.0685090Z",
+  "completed_at": "2026-12-10T05:44:36.476Z",
+  "model_task_requests": 1,
+  "handoff_sections_read": 7,
+  "baseline_csv_passed": 3,
+  "asset_hashes_passed": 17,
+  "fixtures_passed": 9,
+  "passed": 10,
+  "total": 10,
+  "results": [
+    {
+      "id": "CSV-01",
+      "pass": true
+    },
+    {
+      "id": "CSV-02",
+      "pass": true
+    },
+    {
+      "id": "CSV-03",
+      "pass": true
+    },
+    {
+      "id": "CSV-04",
+      "pass": true
+    },
+    {
+      "id": "CSV-05",
+      "pass": true
+    },
+    {
+      "id": "CSV-06",
+      "pass": true
+    },
+    {
+      "id": "CSV-07",
+      "pass": true
+    },
+    {
+      "id": "CSV-08",
+      "pass": true
+    },
+    {
+      "id": "CSV-09",
+      "pass": true
+    },
+    {
+      "id": "CSV-10",
+      "pass": true
+    }
+  ]
+}

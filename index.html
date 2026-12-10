@@ -95,7 +95,7 @@ pre{padding:12px;background:#f0f5f2;border-radius:8px;white-space:pre-wrap;overf
 </div>
 </section>
 <section class="card log" aria-labelledby="history">
-<div class="section-head"><h2 id="history">일별 저장 기록</h2><span class="muted" id="count"></span></div>
+<div class="section-head"><h2 id="history">일별 저장 기록</h2><span class="muted" id="count"></span><button type="button" id="download-csv" disabled>CSV 다운로드</button></div>
 <div class="table"><table><thead><tr><th scope="col">조회 날짜 · KST</th><th scope="col">저장값</th><th scope="col">출처 시각</th><th scope="col">조회 시각</th><th scope="col">출처</th></tr></thead><tbody id="records"></tbody></table></div>
 <p id="empty" class="muted">아직 저장된 기록이 없습니다.</p>
 <details><summary>최근 일별 저장 행의 원본 응답</summary><pre id="raw"></pre></details>
@@ -400,6 +400,42 @@ async function fetchWeather(adapter) {
 
 
 'use strict';
+
+const csvHeader = [
+  'record_date_kst', 'normalized_value', 'unit', 'source_time',
+  'fetched_at', 'source_name', 'source_url'
+];
+
+function escapeCsvField(value) {
+  const field = String(value ?? '');
+  return /[",\r\n]/.test(field) ? '"' + field.replaceAll('"', '""') + '"' : field;
+}
+
+function makeDailyCsv(dailyReadings) {
+  const rows = [...dailyReadings].sort((a, b) => b.record_date.localeCompare(a.record_date));
+  const fields = rows.map(({ record_date, normalized_value, unit, reading }) => [
+    record_date, normalized_value, unit, reading.source_time,
+    reading.fetched_at, reading.source_name, reading.source_url
+  ]);
+  return '\uFEFF' + [csvHeader, ...fields]
+    .map(row => row.map(escapeCsvField).join(','))
+    .join('\r\n') + '\r\n';
+}
+
+function downloadDailyCsv(mode, dailyReadings) {
+  if (!dailyReadings.length) return;
+  const blob = new Blob([makeDailyCsv(dailyReadings)], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'seoul-temperature-' + mode + '.csv';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+'use strict';
 const adapter = window.t04Adapter;
 const { fixtures, captured } = JSON.parse(document.querySelector('#app-data').textContent);
 const fixtureById = Object.fromEntries(fixtures.map(item => [item.fixture_id, item]));
@@ -482,6 +518,7 @@ function render() {
   $('recover').hidden = freshness !== 'stale';
   $('trace').textContent = synthetic && state.last_run?.fixture_id ? state.last_run.fixture_id : '';
   $('count').textContent = state.daily_readings.length + '건';
+  $('download-csv').disabled = state.daily_readings.length === 0;
   const comparison = state.last_comparison;
   const preceding = state.daily_readings.filter(row => row.record_date < reading?.record_date).at(-1);
   const comparable = comparison.state === 'comparable' && preceding;
@@ -565,6 +602,10 @@ function demoBaseline() {
 }
 $('tab-live').onclick = () => { mode = 'live'; render(); };
 $('tab-demo').onclick = () => { mode = 'demo'; render(); };
+$('download-csv').onclick = () => {
+  const state = mode === 'demo' ? demo : live;
+  downloadDailyCsv(mode, state.daily_readings);
+};
 $('update').onclick = updateLive;
 $('normal').onclick = () => { demoBaseline(); replay('NORMAL-D2'); };
 $('failure').onclick = () => { demoBaseline(); replay($('failure-select').value); };

@@ -77,6 +77,7 @@ async function main() {
     read(adapterPath),
     'window.t04Adapter = module.exports; })();',
     source,
+    read('t05/csv.js'),
     read('app.js')
   ].join('\n');
   const data = JSON.stringify({ fixtures, captured }).replaceAll('<', '\\u003c');
