@@ -1,0 +1,63 @@
+{
+  "passed": 3,
+  "total": 10,
+  "results": [
+    {
+      "id": "CSV-01",
+      "pass": false,
+      "reason": "대시보드에 #download-csv 버튼이 있어야 합니다."
+    },
+    {
+      "id": "CSV-02",
+      "pass": false,
+      "reason": "대시보드에 #download-csv 버튼이 있어야 합니다."
+    },
+    {
+      "id": "CSV-03",
+      "pass": false,
+      "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- true\n"
+    },
+    {
+      "id": "CSV-04",
+      "pass": false,
+      "reason": "대시보드에 #download-csv 버튼이 있어야 합니다."
+    },
+    {
+      "id": "CSV-05",
+      "pass": false,
+      "reason": "대시보드에 #download-csv 버튼이 있어야 합니다."
+    },
+    {
+      "id": "CSV-06",
+      "pass": false,
+      "reason": "대시보드에 #download-csv 버튼이 있어야 합니다."
+    },
+    {
+      "id": "CSV-07",
+      "pass": true
+    },
+    {
+      "id": "CSV-08",
+      "pass": true
+    },
+    {
+      "id": "CSV-09",
+      "pass": true
+    },
+    {
+      "id": "CSV-10",
+      "pass": false,
+      "reason": "대시보드에 #download-csv 버튼이 있어야 합니다."
+    }
+  ],
+  "session": "A",
+  "serviceDisplayId": "S-A",
+  "modelDisplayId": "M-A",
+  "start": "2026-12-10T14:40:54.4128186+09:00",
+  "end": "2026-12-10T14:42:22.9037113+09:00",
+  "modelRequests": 1,
+  "t04": {
+    "hashes": "17/17",
+    "fixtures": "9/9"
+  }
+}
